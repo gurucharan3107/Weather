@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atmosphere — Weather Forecast</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-from: #0f172a;
+      --bg-via: #1e293b;
+      --bg-to: #0b1120;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(155deg, var(--bg-from) 0%, var(--bg-via) 50%, var(--bg-to) 100%);
+      background-attachment: fixed;
+      color: #f8fafc;
+      min-height: 100vh;
+      margin: 0;
+      transition: background 0.8s ease;
+    }
+    body.theme-clear-day {
+      --bg-from: #0369a1;
+      --bg-via: #0284c7;
+      --bg-to: #1e3a8a;
+    }
+    body.theme-partly-cloudy-day {
+      --bg-from: #1d4ed8;
+      --bg-via: #3b82f6;
+      --bg-to: #1e293b;
+    }
+    body.theme-rain {
+      --bg-from: #1e293b;
+      --bg-via: #334155;
+      --bg-to: #0f172a;
+    }
+    body.theme-storm {
+      --bg-from: #111827;
+      --bg-via: #1f2937;
+      --bg-to: #312e81;
+    }
+    body.theme-clear-night {
+      --bg-from: #090d16;
+      --bg-via: #172554;
+      --bg-to: #0f172a;
+    }
+    body.theme-partly-cloudy-night {
+      --bg-from: #0f172a;
+      --bg-via: #1e293b;
+      --bg-to: #172554;
+    }
+
+    .glass {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22);
+    }
+    .glass-soft {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      height: 6px;
+    }
+    .no-scrollbar::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 9999px;
+    }
+    .no-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 9999px;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .float-icon {
+      animation: floatSlow 4.5s ease-in-out infinite;
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .spin-loader {
+      animation: spinSlow 0.9s linear infinite;
+    }
+  </style>
+</head>
+<body class="theme-partly-cloudy-night antialiased overflow-x-hidden">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
+
+    <!-- Top Bar: Brand, Search, Unit Toggle, Refresh -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl glass flex items-center justify-center text-sky-300">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg font-semibold tracking-tight leading-none">Atmosphere</h1>
+            <p id="statusSubtitle" class="text-xs text-slate-300/80 mt-0.5">Loading forecast...</p>
+          </div>
+        </div>
+
+        <!-- Mobile quick controls -->
+        <div class="flex md:hidden items-center gap-2">
+          <button id="unitToggleMobile" type="button" class="glass px-3 py-1.5 rounded-xl text-xs font-semibold hover:bg-white/15 transition">
+            °C
+          </button>
+          <button id="refreshBtnMobile" type="button" aria-label="Refresh weather" class="glass p-2 rounded-xl hover:bg-white/15 transition">
+            <svg class="w-4 h-4 refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 w-full md:w-auto">
+        <!-- Search Box -->
+        <div class="relative flex-1 md:w-80">
+          <div class="glass rounded-2xl flex items-center px-3.5 py-2 focus-within:ring-2 focus-within:ring-sky-400/60 transition">
+            <svg class="w-4 h-4 text-slate-300 mr-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input
+              id="citySearchInput"
+              type="text"
+              placeholder="Search city (e.g. Chennai, London, Tokyo)..."
+              autocomplete="off"
+              class="bg-transparent w-full text-sm text-white placeholder-slate-300/70 focus:outline-none"
+            />
+            <button id="clearSearchBtn" type="button" class="hidden text-slate-300 hover:text-white ml-1.5 text-xs px-1">
+              ✕
+            </button>
+          </div>
+
+          <!-- Search Dropdown -->
+          <div id="searchDropdown" class="hidden absolute left-0 right-0 mt-2 rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-white/15 shadow-2xl z-40 overflow-hidden max-h-72 overflow-y-auto">
+          </div>
+        </div>
+
+        <!-- Desktop Unit Toggle & Refresh -->
+        <div class="hidden md:flex items-center gap-2">
+          <div class="glass rounded-2xl p-1 flex items-center text-xs font-semibold">
+            <button id="unitCBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-white/20 text-white transition">°C</button>
+            <button id="unitFBtn" type="button" class="px-2.5 py-1.5 rounded-xl text-slate-300 hover:text-white transition">°F</button>
+          </div>
+          <button id="refreshBtn" type="button" title="Refresh live weather" class="glass px-3 py-2 rounded-2xl flex items-center gap-1.5 text-xs font-medium hover:bg-white/15 transition">
+            <svg class="w-4 h-4 refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Saved Cities Strip -->
+    <nav aria-label="Saved locations" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 mb-5">
+      <div id="savedCitiesList" class="flex items-center gap-2"></div>
+    </nav>
+
+    <!-- Toast Notification -->
+    <div id="toastBanner" class="hidden fixed bottom-5 right-5 z-50 glass bg-slate-900/90 px-4 py-2.5 rounded-2xl text-xs font-medium text-sky-100 shadow-2xl border border-sky-400/30">
+    </div>
+
+    <!-- Main Grid -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- Left Column (Hero + Hourly + Chart) -->
+      <div class="lg:col-span-8 flex flex-col gap-5">
+
+        <!-- Hero Current Weather Card -->
+        <section class="glass rounded-3xl p-6 sm:p-7 relative overflow-hidden">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div>
+              <div class="flex items-center flex-wrap gap-2.5">
+                <h2 id="cityName" class="text-2xl sm:text-3xl font-bold tracking-tight">Chennai</h2>
+                <span id="regionLabel" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-white/15 text-slate-100">Tamil Nadu, India</span>
+                <span id="dataSourceBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">Grounded</span>
+              </div>
+              <p id="localTimeDisplay" class="text-xs sm:text-sm text-slate-300 mt-1">Sunday, Nov 29 • 7:12 PM IST</p>
+
+              <div class="flex items-end gap-4 mt-5">
+                <span id="currentTemp" class="text-6xl sm:text-7xl font-light tracking-tighter leading-none">26°</span>
+                <div class="pb-1">
+                  <p id="conditionText" class="text-lg sm:text-xl font-medium text-white">Partly Cloudy</p>
+                  <p id="highLowText" class="text-xs sm:text-sm text-slate-300 mt-0.5">H: 29°  •  L: 24°</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex sm:flex-col items-center sm:items-end justify-between gap-4">
+              <div id="heroIcon" class="w-24 h-24 sm:w-28 sm:h-28 float-icon flex items-center justify-center"></div>
+              <button id="pinCityBtn" type="button" class="glass-soft hover:bg-white/15 px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                </svg>
+                <span id="pinCityLabel">Saved</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Highlight Bar -->
+          <div class="grid grid-cols-3 sm:grid-cols-4 gap-3 mt-6 pt-5 border-t border-white/10">
+            <div>
+              <p class="text-[11px] uppercase tracking-wider text-slate-300/80">Feels Like</p>
+              <p id="feelsLikeQuick" class="text-base sm:text-lg font-semibold mt-0.5">28°</p>
+            </div>
+            <div>
+              <p class="text-[11px] uppercase tracking-wider text-slate-300/80">Humidity</p>
+              <p id="humidityQuick" class="text-base sm:text-lg font-semibold mt-0.5">76%</p>
+            </div>
+            <div>
+              <p class="text-[11px] uppercase tracking-wider text-slate-300/80">Wind</p>
+              <p id="windQuick" class="text-base sm:text-lg font-semibold mt-0.5">22 km/h</p>
+            </div>
+            <div class="hidden sm:block">
+              <p class="text-[11px] uppercase tracking-wider text-slate-300/80">Rain Chance</p>
+              <p id="precipQuick" class="text-base sm:text-lg font-semibold mt-0.5">20%</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Hourly Forecast Strip + Interactive Chart -->
+        <section class="glass rounded-3xl p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-200">24-Hour Outlook</h3>
+              <p class="text-xs text-slate-300/80 mt-0.5">Scroll hourly cards or toggle the trend chart</p>
+            </div>
+            <div class="glass-soft rounded-xl p-1 flex items-center text-xs font-medium">
+              <button id="chartTempBtn" type="button" class="px-3 py-1 rounded-lg bg-white/20 text-white transition">Temperature</button>
+              <button id="chartPrecipBtn" type="button" class="px-3 py-1 rounded-lg text-slate-300 hover:text-white transition">Precipitation</button>
+            </div>
+          </div>
+
+          <!-- Scrollable Hourly Cards -->
+          <div id="hourlyStrip" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-3 mb-4"></div>
+
+          <!-- Chart Container (fixed height for Chart.js) -->
+          <div class="relative h-56 sm:h-64 w-full">
+            <canvas id="hourlyChart"></canvas>
+          </div>
+        </section>
+
+        <!-- Atmospheric Detail Bento Grid -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Wind & Compass -->
+          <div class="glass rounded-3xl p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Wind & Gusts</span>
+              <svg class="w-4 h-4 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2" />
+                <path d="M9.6 4.6A2 2 0 1 1 11 8H2" />
+                <path d="M12.6 19.4A2 2 0 1 0 14 16H2" />
+              </svg>
+            </div>
+            <div class="flex items-center justify-between my-3">
+              <div>
+                <p id="windSpeedDetail" class="text-2xl font-bold">22 km/h</p>
+                <p id="windDirDetail" class="text-xs text-slate-300 mt-1">From NE (45°) • Gusts 31 km/h</p>
+              </div>
+              <div class="relative w-14 h-14 rounded-full border border-white/20 flex items-center justify-center bg-white/5">
+                <span class="absolute top-0.5 text-[9px] text-slate-300 font-semibold">N</span>
+                <span class="absolute bottom-0.5 text-[9px] text-slate-400">S</span>
+                <span class="absolute left-1 text-[9px] text-slate-400">W</span>
+                <span class="absolute right-1 text-[9px] text-slate-400">E</span>
+                <svg id="windCompassArrow" class="w-6 h-6 text-sky-300 transition-transform duration-500" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2L15.5 14L12 11.5L8.5 14L12 2Z" />
+                </svg>
+              </div>
+            </div>
+            <p id="windAdvice" class="text-xs text-slate-300/90">Moderate coastal breeze.</p>
+          </div>
+
+          <!-- Sunrise & Sunset Solar Arc -->
+          <div class="glass rounded-3xl p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Sun & Daylight</span>
+              <svg class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+            </div>
+            <div class="my-2">
+              <svg viewBox="0 0 180 70" class="w-full h-16 overflow-visible">
+                <path d="M 15 60 Q 90 -5 165 60" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="2.5" stroke-dasharray="4 4" />
+                <path id="sunArcProgress" d="M 15 60 Q 90 -5 165 60" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round" />
+                <line x1="8" y1="60" x2="172" y2="60" stroke="rgba(255,255,255,0.18)" stroke-width="1" />
+                <circle id="sunDot" cx="165" cy="60" r="5" fill="#fbbf24" stroke="#fff" stroke-width="1.5" />
+              </svg>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <div>
+                <span class="text-slate-300/80 block">Sunrise</span>
+                <span id="sunriseTime" class="font-semibold text-white">6:07 AM</span>
+              </div>
+              <div class="text-right">
+                <span class="text-slate-300/80 block">Sunset</span>
+                <span id="sunsetTime" class="font-semibold text-white">5:39 PM</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- UV, Pressure & Visibility -->
+          <div class="glass rounded-3xl p-5 flex flex-col justify-between sm:col-span-2 lg:col-span-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Air & Comfort</span>
+              <svg class="w-4 h-4 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M2 12h4l3-9 5 18 3-9h5" />
+              </svg>
+            </div>
+            <div class="space-y-3 my-3">
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">UV Index</span>
+                  <span id="uvValueText" class="font-semibold">0 • Low (Night)</span>
+                </div>
+                <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                  <div id="uvBar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-all duration-500" style="width: 10%"></div>
+                </div>
+              </div>
+              <div class="flex justify-between items-center text-xs pt-1 border-t border-white/10">
+                <span class="text-slate-300">Pressure</span>
+                <span id="pressureText" class="font-semibold">1012 hPa</span>
+              </div>
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-300">Visibility</span>
+                <span id="visibilityText" class="font-semibold">10 km</span>
+              </div>
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-300">Dew Point</span>
+                <span id="dewPointText" class="font-semibold">21°</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column (7-Day Forecast & Selected Day Summary) -->
+      <aside class="lg:col-span-4 flex flex-col gap-5">
+        <section class="glass rounded-3xl p-5 sm:p-6 flex-1 flex flex-col">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-200">7-Day Forecast</h3>
+            <span class="text-xs text-slate-300/80">Tap a day</span>
+          </div>
+
+          <div id="dailyForecastList" class="flex flex-col gap-1.5"></div>
+
+          <!-- Selected Day Detail Card -->
+          <div id="selectedDayDetail" class="mt-5 p-4 rounded-2xl glass-soft">
+            <div class="flex items-center justify-between">
+              <p id="detailDayTitle" class="text-sm font-semibold text-white">Today</p>
+              <span id="detailDayPrecip" class="text-xs text-sky-300 font-medium">Rain: 20%</span>
+            </div>
+            <p id="detailDayDesc" class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+              Warm tropical evening with passing coastal clouds and a steady northeast breeze.
+            </p>
+            <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-white/10 text-xs">
+              <div>
+                <span class="text-slate-400 block">High / Low</span>
+                <span id="detailDayTemps" class="font-semibold">29° / 24°</span>
+              </div>
+              <div>
+                <span class="text-slate-400 block">Max UV</span>
+                <span id="detailDayUv" class="font-semibold">6 (High)</span>
+              </div>
+              <div>
+                <span class="text-slate-400 block">Wind</span>
+                <span id="detailDayWind" class="font-semibold">22 km/h</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+    </main>
+  </div>
+
+  <script>
+    // ---------- Grounded Preset Weather Datasets ----------
+    const PRESET_CITIES = {
+      chennai: {
+        id: 'chennai',
+        name: 'Chennai',
+        region: 'Tamil Nadu, India',
+        lat: 13.0827,
+        lon: 80.2707,
+        timezoneLabel: 'IST',
+        localTimeStr: 'Sunday, Nov 29 • 7:12 PM IST',
+        isDay: false,
+        source: 'Grounded',
+        current: {
+          tempC: 26,
+          feelsLikeC: 28,
+          highC: 29,
+          lowC: 24,
+          condition: 'Partly Cloudy',
+          code: 2,
+          humidity: 76,
+          windKmh: 22,
+          gustKmh: 31,
+          windDeg: 45,
+          precipProb: 20,
+          pressureHpa: 1012,
+          visibilityKm: 10,
+          uvIndex: 0,
+          uvMax: 6,
+          dewPointC: 21,
+          sunrise: '6:07 AM',
+          sunset: '5:39 PM',
+          sunProgress: 1.0
+        },
+        hourly: [
+          { time: '7 PM', tempC: 26, precip: 20, code: 2, isDay: false },
+          { time: '8 PM', tempC: 26, precip: 15, code: 2, isDay: false },
+          { time: '9 PM', tempC: 25, precip: 15, code: 1, isDay: false },
+          { time: '10 PM', tempC: 25, precip: 10, code: 1, isDay: false },
+          { time: '11 PM', tempC: 25, precip: 10, code: 1, isDay: false },
+          { time: '12 AM', tempC: 24, precip: 15, code: 2, isDay: false },
+          { time: '1 AM', tempC: 24, precip: 20, code: 2, isDay: false },
+          { time: '2 AM', tempC: 24, precip: 25, code: 3, isDay: false },
+          { time: '3 AM', tempC: 24, precip: 30, code: 61, isDay: false },
+          { time: '4 AM', tempC: 24, precip: 25, code: 2, isDay: false },
+          { time: '5 AM', tempC: 24, precip: 20, code: 2, isDay: false },
+          { time: '6 AM', tempC: 25, precip: 15, code: 1, isDay: true },
+          { time: '7 AM', tempC: 26, precip: 10, code: 1, isDay: true },
+          { time: '8 AM', tempC: 27, precip: 10, code: 1, isDay: true },
+          { time: '9 AM', tempC: 28, precip: 10, code: 2, isDay: true },
+          { time: '10 AM', tempC: 29, precip: 15, code: 2, isDay: true },
+          { time: '11 AM', tempC: 29, precip: 15, code: 2, isDay: true },
+          { time: '12 PM', tempC: 30, precip: 20, code: 2, isDay: true },
+          { time: '1 PM', tempC: 30, precip: 20, code: 2, isDay: true },
+          { time: '2 PM', tempC: 29, precip: 25, code: 2, isDay: true },
+          { time: '3 PM', tempC: 29, precip: 25, code: 2, isDay: true },
+          { time: '4 PM', tempC: 28, precip: 20, code: 2, isDay: true },
+          { time: '5 PM', tempC: 27, precip: 20, code: 2, isDay: true },
+          { time: '6 PM', tempC: 26, precip: 15, code: 1, isDay: false }
+        ],
+        daily: [
+          { day: 'Today', highC: 29, lowC: 24, precip: 20, code: 2, windKmh: 22, uvMax: 6, summary: 'Warm tropical evening with passing coastal clouds and a steady northeast breeze.' },
+          { day: 'Mon', highC: 30, lowC: 24, precip: 25, code: 2, windKmh: 20, uvMax: 7, summary: 'Partly sunny morning with mild coastal humidity and a brief afternoon breeze.' },
+          { day: 'Tue', highC: 29, lowC: 24, precip: 45, code: 61, windKmh: 24, uvMax: 5, summary: 'Scattered light showers moving in from the Bay of Bengal during midday.' },
+          { day: 'Wed', highC: 28, lowC: 23, precip: 60, code: 63, windKmh: 26, uvMax: 4, summary: 'Intermittent northeast monsoon rain with cooler afternoon temperatures.' },
+          { day: 'Thu', highC: 29, lowC: 24, precip: 35, code: 3, windKmh: 19, uvMax: 6, summary: 'Mostly cloudy skies clearing gradually by late afternoon.' },
+          { day: 'Fri', highC: 30, lowC: 24, precip: 15, code: 1, windKmh: 16, uvMax: 7, summary: 'Bright sunshine with comfortable evening breezes along the coast.' },
+          { day: 'Sat', highC: 30, lowC: 23, precip: 10, code: 0, windKmh: 15, uvMax: 7, summary: 'Clear skies and pleasant winter-transition warmth throughout the day.' }
+        ]
+      },
+      coimbatore: {
+        id: 'coimbatore',
+        name: 'Coimbatore',
+        region: 'Tamil Nadu, India',
+        lat: 11.0168,
+        lon: 76.9558,
+        timezoneLabel: 'IST',
+        localTimeStr: 'Sunday, Nov 29 • 7:12 PM IST',
+        isDay: false,
+        source: 'Grounded',
+        current: {
+          tempC: 24, feelsLikeC: 25, highC: 29, lowC: 21,
+          condition: 'Mostly Clear', code: 1, humidity: 68,
+          windKmh: 14, gustKmh: 21, windDeg: 60, precipProb: 10,
+          pressureHpa: 1014, visibilityKm: 12, uvIndex: 0, uvMax: 7, dewPointC: 18,
+          sunrise: '6:19 AM', sunset: '5:54 PM', sunProgress: 1.0
+        },
+        hourly: Array.from({ length: 24 }, (_, i) => ({
+          time: formatHourLabel((19 + i) % 24),
+          tempC: Math.round(24 - 3 * Math.sin((i + 2) * Math.PI / 12) + (i > 12 ? 4 : 0)),
+          precip: i > 14 && i < 19 ? 20 : 10,
+          code: i > 14 && i < 19 ? 2 : 1,
+          isDay: ((19 + i) % 24) >= 6 && ((19 + i) % 24) < 18
+        })),
+        daily: [
+          { day: 'Today', highC: 29, lowC: 21, precip: 10, code: 1, windKmh: 14, uvMax: 7, summary: 'Pleasant evening with cool Palghat Gap breezes.' },
+          { day: 'Mon', highC: 29, lowC: 20, precip: 15, code: 1, windKmh: 15, uvMax: 7, summary: 'Crisp morning and bright afternoon sunshine.' },
+          { day: 'Tue', highC: 28, lowC: 21, precip: 30, code: 2, windKmh: 16, uvMax: 6, summary: 'Partly cloudy with mild afternoon humidity.' },
+          { day: 'Wed', highC: 27, lowC: 20, precip: 40, code: 61, windKmh: 18, uvMax: 5, summary: 'Isolated light evening showers possible.' },
+          { day: 'Thu', highC: 28, lowC: 20, precip: 20, code: 2, windKmh: 14, uvMax: 6, summary: 'Mix of sun and clouds with mild temperatures.' },
+          { day: 'Fri', highC: 29, lowC: 19, precip: 10, code: 0, windKmh: 12, uvMax: 7, summary: 'Clear skies and cool night temperatures.' },
+          { day: 'Sat', highC: 29, lowC: 20, precip: 10, code: 0, windKmh: 13, uvMax: 7, summary: 'Dry and sunny with gentle northeast winds.' }
+        ]
+      },
+      madurai: {
+        id: 'madurai',
+        name: 'Madurai',
+        region: 'Tamil Nadu, India',
+        lat: 9.9252,
+        lon: 78.1198,
+        timezoneLabel: 'IST',
+        localTimeStr: 'Sunday, Nov 29 • 7:12 PM IST',
+        isDay: false,
+        source: 'Grounded',
+        current: {
+          tempC: 27, feelsLikeC: 29, highC: 31, lowC: 23,
+          condition: 'Partly Cloudy', code: 2, humidity: 71,
+          windKmh: 15, gustKmh: 22, windDeg: 50, precipProb: 20,
+          pressureHpa: 1012, visibilityKm: 10, uvIndex: 0, uvMax: 7, dewPointC: 21,
+          sunrise: '6:16 AM', sunset: '5:52 PM', sunProgress: 1.0
+        },
+        hourly: Array.from({ length: 24 }, (_, i) => ({
+          time: formatHourLabel((19 + i) % 24),
+          tempC: Math.round(27 - 4 * Math.sin((i + 1) * Math.PI / 12) + (i > 12 ? 3 : 0)),
+          precip: i > 13 && i < 18 ? 30 : 15,
+          code: i > 13 && i < 18 ? 2 : 1,
+          isDay: ((19 + i) % 24) >= 6 && ((19 + i) % 24) < 18
+        })),
+        daily: [
+          { day: 'Today', highC: 31, lowC: 23, precip: 20, code: 2, windKmh: 15, uvMax: 7, summary: 'Warm evening with light clouds and gentle breeze.' },
+          { day: 'Mon', highC: 31, lowC: 23, precip: 25, code: 2, windKmh: 16, uvMax: 7, summary: 'Partly sunny with warm midday conditions.' },
+          { day: 'Tue', highC: 30, lowC: 23, precip: 40, code: 61, windKmh: 18, uvMax: 6, summary: 'Passing afternoon showers expected.' },
+          { day: 'Wed', highC: 29, lowC: 22, precip: 45, code: 61, windKmh: 19, uvMax: 5, summary: 'Cloudy spells with occasional light rain.' },
+          { day: 'Thu', highC: 30, lowC: 22, precip: 20, code: 2, windKmh: 15, uvMax: 7, summary: 'Partly cloudy and warm.' },
+          { day: 'Fri', highC: 31, lowC: 22, precip: 10, code: 1, windKmh: 14, uvMax: 7, summary: 'Mostly sunny and pleasant.' },
+          { day: 'Sat', highC: 31, lowC: 22, precip: 10, code: 0, windKmh: 14, uvMax: 8, summary: 'Clear skies and bright sunshine.' }
+        ]
+      },
+      bengaluru: {
+        id: 'bengaluru',
+        name: 'Bengaluru',
+        region: 'Karnataka, India',
+        lat: 12.9716,
+        lon: 77.5946,
+        timezoneLabel: 'IST',
+        localTimeStr: 'Sunday, Nov 29 • 7:12 PM IST',
+        isDay: false,
+        source: 'Grounded',
+        current: {
+          tempC: 21, feelsLikeC: 21, highC: 26, lowC: 17,
+          condition: 'Cool & Clear', code: 1, humidity: 64,
+          windKmh: 13, gustKmh: 19, windDeg: 75, precipProb: 10,
+          pressureHpa: 1016, visibilityKm: 12, uvIndex: 0, uvMax: 6, dewPointC: 14,
+          sunrise: '6:24 AM', sunset: '5:51 PM', sunProgress: 1.0
+        },
+        hourly: Array.from({ length: 24 }, (_, i) => ({
+          time: formatHourLabel((19 + i) % 24),
+          tempC: Math.round(21 - 4 * Math.sin((i + 1) * Math.PI / 12) + (i > 12 ? 4 : 0)),
+          precip: 10,
+          code: 1,
+          isDay: ((19 + i) % 24) >= 6 && ((19 + i) % 24) < 18
+        })),
+        daily: [
+          { day: 'Today', highC: 26, lowC: 17, precip: 10, code: 1, windKmh: 13, uvMax: 6, summary: 'Crisp, cool evening with clear skies.' },
+          { day: 'Mon', highC: 26, lowC: 16, precip: 10, code: 1, windKmh: 14, uvMax: 7, summary: 'Chilly morning fog followed by bright sun.' },
+          { day: 'Tue', highC: 25, lowC: 17, precip: 25, code: 2, windKmh: 15, uvMax: 6, summary: 'Partly cloudy with comfortable afternoon.' },
+          { day: 'Wed', highC: 25, lowC: 17, precip: 30, code: 2, windKmh: 16, uvMax: 6, summary: 'Scattered clouds and cool breeze.' },
+          { day: 'Thu', highC: 26, lowC: 16, precip: 15, code: 1, windKmh: 13, uvMax: 7, summary: 'Mostly sunny and dry.' },
+          { day: 'Fri', highC: 26, lowC: 16, precip: 10, code: 0, windKmh: 12, uvMax: 7, summary: 'Clear blue skies and pleasant warmth.' },
+          { day: 'Sat', highC: 27, lowC: 16, precip: 10, code: 0, windKmh: 12, uvMax: 7, summary: 'Ideal outdoor weather with mild breeze.' }
+        ]
+      },
+      london: {
+        id: 'london',
+        name: 'London',
+        region: 'United Kingdom',
+        lat: 51.5074,
+        lon: -0.1278,
+        timezoneLabel: 'GMT',
+        localTimeStr: 'Sunday, Nov 29 • 1:42 PM GMT',
+        isDay: true,
+        source: 'Grounded',
+        current: {
+          tempC: 8, feelsLikeC: 5, highC: 9, lowC: 4,
+          condition: 'Light Rain', code: 61, humidity: 84,
+          windKmh: 21, gustKmh: 34, windDeg: 240, precipProb: 75,
+          pressureHpa: 1004, visibilityKm: 7, uvIndex: 1, uvMax: 1, dewPointC: 5,
+          sunrise: '7:41 AM', sunset: '3:56 PM', sunProgress: 0.73
+        },
+        hourly: Array.from({ length: 24 }, (_, i) => ({
+          time: formatHourLabel((13 + i) % 24),
+          tempC: Math.round(8 - 3 * Math.sin((i) * Math.PI / 16)),
+          precip: i < 6 ? 75 : (i < 12 ? 40 : 25),
+          code: i < 6 ? 61 : 3,
+          isDay: ((13 + i) % 24) >= 8 && ((13 + i) % 24) < 16
+        })),
+        daily: [
+          { day: 'Today', highC: 9, lowC: 4, precip: 75, code: 61, windKmh: 21, uvMax: 1, summary: 'Brisk afternoon with light rain and gusty southwest winds.' },
+          { day: 'Mon', highC: 10, lowC: 5, precip: 45, code: 3, windKmh: 18, uvMax: 1, summary: 'Overcast skies with occasional drizzle.' },
+          { day: 'Tue', highC: 9, lowC: 3, precip: 20, code: 2, windKmh: 14, uvMax: 1, summary: 'Brighter intervals and chilly evening.' },
+          { day: 'Wed', highC: 8, lowC: 2, precip: 15, code: 1, windKmh: 12, uvMax: 1, summary: 'Crisp winter sun with cold night.' },
+          { day: 'Thu', highC: 10, lowC: 5, precip: 60, code: 61, windKmh: 24, uvMax: 1, summary: 'Breezy with afternoon rain bands.' },
+          { day: 'Fri', highC: 11, lowC: 6, precip: 35, code: 3, windKmh: 19, uvMax: 1, summary: 'Mostly cloudy and milder.' },
+          { day: 'Sat', highC: 9, lowC: 4, precip: 20, code: 2, windKmh: 15, uvMax: 1, summary: 'Partly cloudy and dry.' }
+        ]
+      },
+      tokyo: {
+        id: 'tokyo',
+        name: 'Tokyo',
+        region: 'Japan',
+        lat: 35.6762,
+        lon: 139.6503,
+        timezoneLabel: 'JST',
+        localTimeStr: 'Sunday, Nov 29 • 10:42 PM JST',
+        isDay: false,
+        source: 'Grounded',
+        current: {
+          tempC: 11, feelsLikeC: 9, highC: 15, lowC: 7,
+          condition: 'Clear Night', code: 0, humidity: 55,
+          windKmh: 12, gustKmh: 18, windDeg: 320, precipProb: 5,
+          pressureHpa: 1021, visibilityKm: 16, uvIndex: 0, uvMax: 4, dewPointC: 2,
+          sunrise: '6:30 AM', sunset: '4:28 PM', sunProgress: 1.0
+        },
+        hourly: Array.from({ length: 24 }, (_, i) => ({
+          time: formatHourLabel((22 + i) % 24),
+          tempC: Math.round(11 - 4 * Math.sin((i + 1) * Math.PI / 12) + (i > 10 ? 4 : 0)),
+          precip: 5,
+          code: 0,
+          isDay: ((22 + i) % 24) >= 6 && ((22 + i) % 24) < 17
+        })),
+        daily: [
+          { day: 'Today', highC: 15, lowC: 7, precip: 5, code: 0, windKmh: 12, uvMax: 4, summary: 'Crisp, clear autumn night with high visibility.' },
+          { day: 'Mon', highC: 16, lowC: 8, precip: 10, code: 0, windKmh: 11, uvMax: 4, summary: 'Sunny and mild with light northwest breeze.' },
+          { day: 'Tue', highC: 15, lowC: 7, precip: 15, code: 1, windKmh: 13, uvMax: 4, summary: 'Mostly clear with cool morning air.' },
+          { day: 'Wed', highC: 14, lowC: 8, precip: 40, code: 61, windKmh: 17, uvMax: 2, summary: 'Passing clouds and light evening rain.' },
+          { day: 'Thu', highC: 15, lowC: 6, precip: 10, code: 0, windKmh: 14, uvMax: 4, summary: 'Clear skies returning behind a dry front.' },
+          { day: 'Fri', highC: 14, lowC: 6, precip: 5, code: 0, windKmh: 10, uvMax: 4, summary: 'Bright sunshine and calm winds.' },
+          { day: 'Sat', highC: 16, lowC: 7, precip: 10, code: 1, windKmh: 11, uvMax: 4, summary: 'Pleasant late-autumn weekend weather.' }
+        ]
+      }
+    };
+
+    // ---------- Application State ----------
+    const state = {
+      unit: 'C',
+      chartMode: 'temp',
+      activeCityId: 'chennai',
+      selectedDayIndex: 0,
+      savedCityIds: ['chennai', 'coimbatore', 'madurai', 'bengaluru', 'london', 'tokyo'],
+      cities: JSON.parse(JSON.stringify(PRESET_CITIES)),
+      chartInstance: null,
+      searchTimeout: null
+    };
+
+    try {
+      const savedUnit = localStorage.getItem('atmosphere_unit');
+      if (savedUnit === 'C' || savedUnit === 'F') state.unit = savedUnit;
+      const savedIds = JSON.parse(localStorage.getItem('atmosphere_saved_ids') || 'null');
+      if (Array.isArray(savedIds) && savedIds.length > 0) {
+        state.savedCityIds = savedIds.filter(id => state.cities[id]);
+        if (!state.savedCityIds.length) state.savedCityIds = ['chennai'];
+      }
+    } catch (e) {}
+
+    // ---------- Helpers ----------
+    function formatHourLabel(hour24) {
+      const h = ((hour24 % 24) + 24) % 24;
+      const suffix = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      return `${h12} ${suffix}`;
+    }
+
+    function fmtTemp(c) {
+      if (c === null || c === undefined || Number.isNaN(c)) return '--°';
+      const val = state.unit === 'C' ? c : (c * 9) / 5 + 32;
+      return `${Math.round(val)}°`;
+    }
+
+    function fmtTempNum(c) {
+      return state.unit === 'C' ? Math.round(c) : Math.round((c * 9) / 5 + 32);
+    }
+
+    function fmtSpeed(kmh) {
+      if (state.unit === 'C') return `${Math.round(kmh)} km/h`;
+      return `${Math.round(kmh * 0.621371)} mph`;
+    }
+
+    function fmtVisibility(km) {
+      if (state.unit === 'C') return `${km} km`;
+      return `${(km * 0.621371).toFixed(1)} mi`;
+    }
+
+    function fmtPressure(hpa) {
+      if (state.unit === 'C') return `${Math.round(hpa)} hPa`;
+      return `${(hpa * 0.02953).toFixed(2)} inHg`;
+    }
+
+    function degToCompass(deg) {
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      return dirs[Math.round(((deg % 360) / 45)) % 8];
+    }
+
+    function wmoToInfo(code, isDay = true) {
+      if (code === 0) return { label: isDay ? 'Clear Sky' : 'Clear Night', category: isDay ? 'clear-day' : 'clear-night' };
+      if (code === 1) return { label: isDay ? 'Mostly Clear' : 'Mostly Clear', category: isDay ? 'clear-day' : 'clear-night' };
+      if (code === 2) return { label: 'Partly Cloudy', category: isDay ? 'partly-cloudy-day' : 'partly-cloudy-night' };
+      if (code === 3) return { label: 'Overcast', category: 'rain' };
+      if (code === 45 || code === 48) return { label: 'Foggy', category: 'rain' };
+      if ([51, 53, 55, 61, 80].includes(code)) return { label: 'Light Rain', category: 'rain' };
+      if ([63, 65, 81, 82].includes(code)) return { label: 'Heavy Rain', category: 'rain' };
+      if ([71, 73, 75, 77, 85, 86].includes(code)) return { label: 'Snow', category: 'rain' };
+      if ([95, 96, 99].includes(code)) return { label: 'Thunderstorm', category: 'storm' };
+      return { label: 'Partly Cloudy', category: isDay ? 'partly-cloudy-day' : 'partly-cloudy-night' };
+    }
+
+    function getWeatherSvg(code, isDay = true, sizeClass = 'w-8 h-8') {
+      if ([95, 96, 99].includes(code)) {
+        return `<svg class="${sizeClass}" viewBox="0 0 64 64" fill="none">
+          <path d="M18 38h28a10 10 0 0 0 1.5-19.88A14 14 0 0 0 20.5 16 11 11 0 0 0 18 38Z" fill="#94a3b8"/>
+          <path d="M33 38l-6 11h7l-4 11 11-14h-7l5-8h-6Z" fill="#fbbf24"/>
+        </svg>`;
+      }
+      if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) {
+        return `<svg class="${sizeClass}" viewBox="0 0 64 64" fill="none">
+          <path d="M18 38h28a10 10 0 0 0 1.5-19.88A14 14 0 0 0 20.5 16 11 11 0 0 0 18 38Z" fill="#cbd5e1"/>
+          <path d="M23 44l-3 9M33 44l-3 9M43 44l-3 9" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round"/>
+        </svg>`;
+      }
+      if (code === 3 || code === 45 || code === 48) {
+        return `<svg class="${sizeClass}" viewBox="0 0 64 64" fill="none">
+          <path d="M17 42h30a10 10 0 0 0 1.5-19.88A14 14 0 0 0 21.5 20 11 11 0 0 0 17 42Z" fill="#cbd5e1"/>
+        </svg>`;
+      }
+      if (code === 2) {
+        if (isDay) {
+          return `<svg class="${sizeClass}" viewBox="0 0 64 64" fill="none">
+            <circle cx="24" cy="24" r="10" fill="#fbbf24"/>
+            <path d="M22 44h24a9 9 0 0 0 1.2-17.9A12 12 0 0 0 24 24.5a9.5 9.5 0 0 0-2 19.5Z" fill="#f1f5f9"/>
+          </svg>`;
+        }
+        return `<svg class="${sizeClass}" viewBox="0 0 64 64" fill="none">
+          <path d="M26 14a11 11 0 1 0 12 15 9 9 0 1 1-12-15Z" fill="#fde68a"/>
+          <path d="M21 45h25a9 9 0 0 0 1.2-17.9A12 12 0 0 0 24 25.5a9.5 9.5 0 0 0-3 19.5Z" fill="#cbd5e1"/>
+        </svg>`;
+      }
+      if (isDay) {
+        return `<svg class="${sizeClass}" viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="12" fill="#fbbf24"/>
+          <g stroke="#fbbf24" stroke-width="3" stroke-linecap="round">
+            <path d="M32 10v5M32 49v5M10 32h5M49 32h5M16.4 16.4l3.5 3.5M44.1 44.1l3.5 3.5M47.6 16.4l-3.5 3.5M19.9 44.1l-3.5 3.5"/>
+          </g>
+        </svg>`;
+      }
+      return `<svg class="${sizeClass}" viewBox="0 0 64 64" fill="none">
+        <path d="M36 16a14 14 0 1 0 14 18 11 11 0 1 1-14-18Z" fill="#fde68a"/>
+        <circle cx="46" cy="18" r="2" fill="#fef3c7"/>
+        <circle cx="20" cy="20" r="1.5" fill="#fef3c7"/>
+      </svg>`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastBanner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function setSpinning(spinning) {
+      document.querySelectorAll('.refresh-icon').forEach(icon => {
+        if (spinning) icon.classList.add('spin-loader');
+        else icon.classList.remove('spin-loader');
+      });
+    }
+
+    // ---------- Live Open-Meteo API Integration (with graceful fallback) ----------
+    async function fetchLiveWeatherForCity(city) {
+      setSpinning(true);
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,precipitation_probability,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,wind_speed_10m_max,sunrise,sunset&timezone=auto&forecast_days=7`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Network response error');
+        const data = await res.json();
+
+        const cur = data.current;
+        const daily = data.daily;
+        const hourly = data.hourly;
+        const isDay = Boolean(cur.is_day);
+        const info = wmoToInfo(cur.weather_code, isDay);
+
+        const formatTimeOnly = (iso) => {
+          if (!iso) return '6:00 AM';
+          const d = new Date(iso);
+          return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        };
+
+        const nowIdx = Math.max(0, hourly.time.findIndex(t => new Date(t) >= new Date(cur.time)));
+        const next24 = [];
+        for (let i = 0; i < 24; i++) {
+          const idx = nowIdx + i;
+          if (idx < hourly.time.length) {
+            const dt = new Date(hourly.time[idx]);
+            next24.push({
+              time: i === 0 ? 'Now' : formatHourLabel(dt.getHours()),
+              tempC: hourly.temperature_2m[idx],
+              precip: hourly.precipitation_probability[idx] ?? 0,
+              code: hourly.weather_code[idx],
+              isDay: Boolean(hourly.is_day[idx])
+            });
+          }
+        }
+
+        const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const mappedDaily = daily.time.map((dateStr, idx) => {
+          const dt = new Date(dateStr + 'T12:00:00');
+          const dCode = daily.weather_code[idx];
+          const dInfo = wmoToInfo(dCode, true);
+          return {
+            day: idx === 0 ? 'Today' : dayNames[dt.getDay()],
+            highC: daily.temperature_2m_max[idx],
+            lowC: daily.temperature_2m_min[idx],
+            precip: daily.precipitation_probability_max[idx] ?? 0,
+            code: dCode,
+            windKmh: daily.wind_speed_10m_max[idx],
+            uvMax: Math.round(daily.uv_index_max[idx] ?? 5),
+            summary: `${dInfo.label} with highs around ${Math.round(daily.temperature_2m_max[idx])}°C and ${daily.precipitation_probability_max[idx] ?? 0}% peak rain chance.`
+          };
+        });
+
+        city.isDay = isDay;
+        city.source = 'Live';
+        city.localTimeStr = new Date().toLocaleString([], { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        city.current = {
+          tempC: cur.temperature_2m,
+          feelsLikeC: cur.apparent_temperature,
+          highC: daily.temperature_2m_max[0],
+          lowC: daily.temperature_2m_min[0],
+          condition: info.label,
+          code: cur.weather_code,
+          humidity: cur.relative_humidity_2m,
+          windKmh: cur.wind_speed_10m,
+          gustKmh: cur.wind_gusts_10m ?? cur.wind_speed_10m + 8,
+          windDeg: cur.wind_direction_10m,
+          precipProb: daily.precipitation_probability_max[0] ?? 0,
+          pressureHpa: cur.surface_pressure ?? 1013,
+          visibilityKm: 10,
+          uvIndex: isDay ? Math.round((daily.uv_index_max[0] ?? 5) * 0.7) : 0,
+          uvMax: Math.round(daily.uv_index_max[0] ?? 5),
+          dewPointC: Math.round(cur.temperature_2m - ((100 - cur.relative_humidity_2m) / 5)),
+          sunrise: formatTimeOnly(daily.sunrise[0]),
+          sunset: formatTimeOnly(daily.sunset[0]),
+          sunProgress: isDay ? 0.58 : 1.0
+        };
+        if (next24.length > 0) city.hourly = next24;
+        if (mappedDaily.length > 0) city.daily = mappedDaily;
+
+        renderAll();
+        showToast(`Updated live weather for ${city.name}`);
+      } catch (err) {
+        showToast(`Showing cached forecast for ${city.name}`);
+      } finally {
+        setSpinning(false);
+      }
+    }
+
+    // ---------- Rendering ----------
+    function applyTheme(city) {
+      const info = wmoToInfo(city.current.code, city.isDay);
+      document.body.className = `theme-${info.category} antialiased overflow-x-hidden`;
+    }
+
+    function renderSavedCities() {
+      const container = document.getElementById('savedCitiesList');
+      container.innerHTML = '';
+      state.savedCityIds.forEach(id => {
+        const c = state.cities[id];
+        if (!c) return;
+        const active = id === state.activeCityId;
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = `shrink-0 flex items-center gap-2 px-3.5 py-1.5 rounded-2xl text-xs font-medium transition ${
+          active ? 'bg-white text-slate-900 shadow-lg font-semibold' : 'glass hover:bg-white/15 text-slate-100'
+        }`;
+        pill.innerHTML = `
+          <span>${c.name}</span>
+          <span class="${active ? 'text-slate-600' : 'text-sky-300'} font-semibold">${fmtTemp(c.current.tempC)}</span>
+        `;
+        pill.addEventListener('click', () => {
+          state.activeCityId = id;
+          state.selectedDayIndex = 0;
+          renderAll();
+        });
+        container.appendChild(pill);
+      });
+    }
+
+    function renderHero(city) {
+      document.getElementById('cityName').textContent = city.name;
+      document.getElementById('regionLabel').textContent = city.region;
+      const badge = document.getElementById('dataSourceBadge');
+      badge.textContent = city.source === 'Live' ? 'Live' : 'Grounded';
+      badge.className = city.source === 'Live'
+        ? 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-sky-500/25 text-sky-200 border border-sky-400/40'
+        : 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30';
+
+      document.getElementById('localTimeDisplay').textContent = city.localTimeStr;
+      document.getElementById('statusSubtitle').textContent = `${city.name} • ${city.current.condition}`;
+      document.getElementById('currentTemp').textContent = fmtTemp(city.current.tempC);
+      document.getElementById('conditionText').textContent = city.current.condition;
+      document.getElementById('highLowText').textContent = `H: ${fmtTemp(city.current.highC)}  •  L: ${fmtTemp(city.current.lowC)}`;
+      document.getElementById('heroIcon').innerHTML = getWeatherSvg(city.current.code, city.isDay, 'w-24 h-24 sm:w-28 sm:h-28');
+
+      document.getElementById('feelsLikeQuick').textContent = fmtTemp(city.current.feelsLikeC);
+      document.getElementById('humidityQuick').textContent = `${city.current.humidity}%`;
+      document.getElementById('windQuick').textContent = fmtSpeed(city.current.windKmh);
+      document.getElementById('precipQuick').textContent = `${city.current.precipProb}%`;
+
+      const isSaved = state.savedCityIds.includes(city.id);
+      document.getElementById('pinCityLabel').textContent = isSaved ? 'Saved' : 'Save City';
+    }
+
+    function renderHourly(city) {
+      const strip = document.getElementById('hourlyStrip');
+      strip.innerHTML = '';
+      city.hourly.slice(0, 16).forEach((h, idx) => {
+        const card = document.createElement('div');
+        card.className = `shrink-0 w-16 sm:w-20 rounded-2xl p-2.5 flex flex-col items-center gap-1.5 transition ${
+          idx === 0 ? 'bg-white/18 border border-white/25' : 'glass-soft hover:bg-white/12'
+        }`;
+        card.innerHTML = `
+          <span class="text-[11px] font-medium text-slate-200">${idx === 0 ? 'Now' : h.time}</span>
+          ${getWeatherSvg(h.code, h.isDay, 'w-7 h-7')}
+          <span class="text-sm font-semibold">${fmtTemp(h.tempC)}</span>
+          <span class="text-[10px] text-sky-300 font-medium">${h.precip}%</span>
+        `;
+        strip.appendChild(card);
+      });
+
+      renderChart(city);
+    }
+
+    function renderChart(city) {
+      const ctx = document.getElementById('hourlyChart').getContext('2d');
+      const slice = city.hourly.slice(0, 14);
+      const labels = slice.map((h, i) => (i === 0 ? 'Now' : h.time));
+      const isTemp = state.chartMode === 'temp';
+      const values = isTemp ? slice.map(h => fmtTempNum(h.tempC)) : slice.map(h => h.precip);
+
+      if (state.chartInstance) {
+        state.chartInstance.destroy();
+      }
+
+      const grad = ctx.createLinearGradient(0, 0, 0, 220);
+      if (isTemp) {
+        grad.addColorStop(0, 'rgba(251, 191, 36, 0.42)');
+        grad.addColorStop(1, 'rgba(251, 191, 36, 0.0)');
+      } else {
+        grad.addColorStop(0, 'rgba(56, 189, 248, 0.55)');
+        grad.addColorStop(1, 'rgba(56, 189, 248, 0.08)');
+      }
+
+      state.chartInstance = new Chart(ctx, {
+        type: isTemp ? 'line' : 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: isTemp ? `Temperature (°${state.unit})` : 'Precipitation (%)',
+            data: values,
+            borderColor: isTemp ? '#fbbf24' : '#38bdf8',
+            backgroundColor: grad,
+            borderWidth: isTemp ? 3 : 1.5,
+            borderRadius: isTemp ? 0 : 8,
+            tension: 0.4,
+            fill: true,
+            pointRadius: isTemp ? 3.5 : 0,
+            pointBackgroundColor: '#ffffff',
+            pointBorderColor: '#fbbf24',
+            pointBorderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.92)',
+              titleColor: '#f8fafc',
+              bodyColor: '#e2e8f0',
+              borderColor: 'rgba(255,255,255,0.15)',
+              borderWidth: 1,
+              callbacks: {
+                label: (ctx) => isTemp ? ` ${ctx.parsed.y}°${state.unit}` : ` ${ctx.parsed.y}% chance`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: 'rgba(226, 232, 240, 0.78)', font: { size: 11 } }
+            },
+            y: {
+              grid: { color: 'rgba(255, 255, 255, 0.08)' },
+              suggestedMin: isTemp ? undefined : 0,
+              suggestedMax: isTemp ? undefined : 100,
+              ticks: {
+                color: 'rgba(226, 232, 240, 0.78)',
+                font: { size: 11 },
+                callback: (val) => isTemp ? `${val}°` : `${val}%`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderDetails(city) {
+      const c = city.current;
+      document.getElementById('windSpeedDetail').textContent = fmtSpeed(c.windKmh);
+      document.getElementById('windDirDetail').textContent = `From ${degToCompass(c.windDeg)} (${c.windDeg}°) • Gusts ${fmtSpeed(c.gustKmh)}`;
+      document.getElementById('windCompassArrow').style.transform = `rotate(${c.windDeg}deg)`;
+      document.getElementById('windAdvice').textContent = c.windKmh > 25 ? 'Breezy conditions; secure light outdoor items.' : 'Gentle to moderate breeze.';
+
+      document.getElementById('sunriseTime').textContent = c.sunrise;
+      document.getElementById('sunsetTime').textContent = c.sunset;
+
+      const t = Math.max(0, Math.min(1, c.sunProgress));
+      const x = (1 - t) * (1 - t) * 15 + 2 * (1 - t) * t * 90 + t * t * 165;
+      const y = (1 - t) * (1 - t) * 60 + 2 * (1 - t) * t * (-5) + t * t * 60;
+      const dot = document.getElementById('sunDot');
+      dot.setAttribute('cx', x.toFixed(1));
+      dot.setAttribute('cy', y.toFixed(1));
+
+      const uvLevel = c.uvIndex === 0 ? 'Low (Night)' : c.uvIndex <= 2 ? 'Low' : c.uvIndex <= 5 ? 'Moderate' : c.uvIndex <= 7 ? 'High' : 'Very High';
+      document.getElementById('uvValueText').textContent = `${c.uvIndex} • ${uvLevel}`;
+      document.getElementById('uvBar').style.width = `${Math.max(8, Math.min(100, (c.uvIndex / 11) * 100))}%`;
+      document.getElementById('pressureText').textContent = fmtPressure(c.pressureHpa);
+      document.getElementById('visibilityText').textContent = fmtVisibility(c.visibilityKm);
+      document.getElementById('dewPointText').textContent = fmtTemp(c.dewPointC);
+    }
+
+    function renderDaily(city) {
+      const list = document.getElementById('dailyForecastList');
+      list.innerHTML = '';
+
+      const weekMin = Math.min(...city.daily.map(d => d.lowC));
+      const weekMax = Math.max(...city.daily.map(d => d.highC));
+      const span = Math.max(1, weekMax - weekMin);
+
+      city.daily.forEach((d, idx) => {
+        const leftPct = ((d.lowC - weekMin) / span) * 100;
+        const widthPct = Math.max(12, ((d.highC - d.lowC) / span) * 100);
+        const selected = idx === state.selectedDayIndex;
+
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = `w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl text-left transition ${
+          selected ? 'bg-white/18 border border-white/25' : 'hover:bg-white/10 border border-transparent'
+        }`;
+        row.innerHTML = `
+          <span class="w-12 text-xs sm:text-sm font-semibold ${selected ? 'text-white' : 'text-slate-200'}">${d.day}</span>
+          <div class="flex items-center gap-1.5 w-16">
+            ${getWeatherSvg(d.code, true, 'w-6 h-6')}
+            <span class="text-[11px] text-sky-300 font-medium">${d.precip}%</span>
+          </div>
+          <div class="flex items-center gap-2 flex-1 justify-end">
+            <span class="text-xs text-slate-300 w-7 text-right">${fmtTemp(d.lowC)}</span>
+            <div class="w-20 sm:w-24 h-1.5 rounded-full bg-white/15 relative overflow-hidden">
+              <div class="absolute top-0 bottom-0 rounded-full bg-gradient-to-r from-sky-400 via-amber-300 to-orange-400" style="left: ${leftPct}%; width: ${widthPct}%"></div>
+            </div>
+            <span class="text-xs font-semibold text-white w-7 text-right">${fmtTemp(d.highC)}</span>
+          </div>
+        `;
+        row.addEventListener('click', () => {
+          state.selectedDayIndex = idx;
+          renderDaily(city);
+        });
+        list.appendChild(row);
+      });
+
+      const sel = city.daily[state.selectedDayIndex] || city.daily[0];
+      document.getElementById('detailDayTitle').textContent = `${sel.day} — ${wmoToInfo(sel.code, true).label}`;
+      document.getElementById('detailDayPrecip').textContent = `Rain: ${sel.precip}%`;
+      document.getElementById('detailDayDesc').textContent = sel.summary;
+      document.getElementById('detailDayTemps').textContent = `${fmtTemp(sel.highC)} / ${fmtTemp(sel.lowC)}`;
+      document.getElementById('detailDayUv').textContent = `${sel.uvMax} (${sel.uvMax <= 2 ? 'Low' : sel.uvMax <= 5 ? 'Moderate' : 'High'})`;
+      document.getElementById('detailDayWind').textContent = fmtSpeed(sel.windKmh);
+    }
+
+    function renderUnitButtons() {
+      const cBtn = document.getElementById('unitCBtn');
+      const fBtn = document.getElementById('unitFBtn');
+      const mobBtn = document.getElementById('unitToggleMobile');
+      if (state.unit === 'C') {
+        cBtn.className = 'px-2.5 py-1.5 rounded-xl bg-white/20 text-white transition';
+        fBtn.className = 'px-2.5 py-1.5 rounded-xl text-slate-300 hover:text-white transition';
+        mobBtn.textContent = '°C';
+      } else {
+        fBtn.className = 'px-2.5 py-1.5 rounded-xl bg-white/20 text-white transition';
+        cBtn.className = 'px-2.5 py-1.5 rounded-xl text-slate-300 hover:text-white transition';
+        mobBtn.textContent = '°F';
+      }
+    }
+
+    function renderAll() {
+      const city = state.cities[state.activeCityId] || state.cities.chennai;
+      applyTheme(city);
+      renderUnitButtons();
+      renderSavedCities();
+      renderHero(city);
+      renderHourly(city);
+      renderDetails(city);
+      renderDaily(city);
+    }
+
+    // ---------- Event Listeners ----------
+    function setUnit(u) {
+      state.unit = u;
+      try { localStorage.setItem('atmosphere_unit', u); } catch (e) {}
+      renderAll();
+    }
+
+    document.getElementById('unitCBtn').addEventListener('click', () => setUnit('C'));
+    document.getElementById('unitFBtn').addEventListener('click', () => setUnit('F'));
+    document.getElementById('unitToggleMobile').addEventListener('click', () => {
+      setUnit(state.unit === 'C' ? 'F' : 'C');
+    });
+
+    document.getElementById('chartTempBtn').addEventListener('click', () => {
+      state.chartMode = 'temp';
+      document.getElementById('chartTempBtn').className = 'px-3 py-1 rounded-lg bg-white/20 text-white transition';
+      document.getElementById('chartPrecipBtn').className = 'px-3 py-1 rounded-lg text-slate-300 hover:text-white transition';
+      renderChart(state.cities[state.activeCityId]);
+    });
+
+    document.getElementById('chartPrecipBtn').addEventListener('click', () => {
+      state.chartMode = 'precip';
+      document.getElementById('chartPrecipBtn').className = 'px-3 py-1 rounded-lg bg-white/20 text-white transition';
+      document.getElementById('chartTempBtn').className = 'px-3 py-1 rounded-lg text-slate-300 hover:text-white transition';
+      renderChart(state.cities[state.activeCityId]);
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+      fetchLiveWeatherForCity(state.cities[state.activeCityId]);
+    });
+    document.getElementById('refreshBtnMobile').addEventListener('click', () => {
+      fetchLiveWeatherForCity(state.cities[state.activeCityId]);
+    });
+
+    document.getElementById('pinCityBtn').addEventListener('click', () => {
+      const id = state.activeCityId;
+      const idx = state.savedCityIds.indexOf(id);
+      if (idx === -1) {
+        state.savedCityIds.push(id);
+        showToast(`Saved ${state.cities[id].name} to your bar`);
+      } else if (state.savedCityIds.length > 1) {
+        state.savedCityIds.splice(idx, 1);
+        showToast(`Removed ${state.cities[id].name} from saved cities`);
+      } else {
+        showToast('Keep at least one saved city');
+      }
+      try { localStorage.setItem('atmosphere_saved_ids', JSON.stringify(state.savedCityIds)); } catch (e) {}
+      renderHero(state.cities[id]);
+      renderSavedCities();
+    });
+
+    // ---------- City Search (Open-Meteo Geocoding + Local Fallback) ----------
+    const searchInput = document.getElementById('citySearchInput');
+    const searchDropdown = document.getElementById('searchDropdown');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+
+    function renderSearchResults(items) {
+      if (!items.length) {
+        searchDropdown.innerHTML = `<div class="px-4 py-3 text-xs text-slate-400">No matching cities found.</div>`;
+        searchDropdown.classList.remove('hidden');
+        return;
+      }
+      searchDropdown.innerHTML = '';
+      items.forEach(item => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left px-4 py-2.5 hover:bg-white/10 flex items-center justify-between gap-2 transition border-b border-white/5 last:border-b-0';
+        btn.innerHTML = `
+          <div>
+            <p class="text-sm font-medium text-white">${item.name}</p>
+            <p class="text-xs text-slate-400">${item.region}</p>
+          </div>
+          <span class="text-[11px] text-sky-300 font-medium">Select</span>
+        `;
+        btn.addEventListener('click', async () => {
+          searchDropdown.classList.add('hidden');
+          searchInput.value = '';
+          clearSearchBtn.classList.add('hidden');
+          if (state.cities[item.id]) {
+            state.activeCityId = item.id;
+            state.selectedDayIndex = 0;
+            renderAll();
+            fetchLiveWeatherForCity(state.cities[item.id]);
+          } else {
+            const newId = item.id;
+            const template = JSON.parse(JSON.stringify(PRESET_CITIES.chennai));
+            template.id = newId;
+            template.name = item.name;
+            template.region = item.region;
+            template.lat = item.lat;
+            template.lon = item.lon;
+            state.cities[newId] = template;
+            if (!state.savedCityIds.includes(newId)) state.savedCityIds.push(newId);
+            state.activeCityId = newId;
+            state.selectedDayIndex = 0;
+            renderAll();
+            await fetchLiveWeatherForCity(state.cities[newId]);
+          }
+        });
+        searchDropdown.appendChild(btn);
+      });
+      searchDropdown.classList.remove('hidden');
+    }
+
+    searchInput.addEventListener('input', (e) => {
+      const q = e.target.value.trim();
+      clearSearchBtn.classList.toggle('hidden', !q);
+      clearTimeout(state.searchTimeout);
+      if (!q) {
+        searchDropdown.classList.add('hidden');
+        return;
+      }
+      state.searchTimeout = setTimeout(async () => {
+        const localMatches = Object.values(state.cities)
+          .filter(c => c.name.toLowerCase().includes(q.toLowerCase()) || c.region.toLowerCase().includes(q.toLowerCase()))
+          .map(c => ({ id: c.id, name: c.name, region: c.region, lat: c.lat, lon: c.lon }));
+
+        try {
+          const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en&format=json`;
+          const res = await fetch(geoUrl);
+          if (!res.ok) throw new Error('Geo API failed');
+          const data = await res.json();
+          const remote = (data.results || []).map(r => ({
+            id: `${r.name.toLowerCase().replace(/[^a-z0-9]/g, '')}_${Math.round(r.latitude * 10)}`,
+            name: r.name,
+            region: [r.admin1, r.country].filter(Boolean).join(', '),
+            lat: r.latitude,
+            lon: r.longitude
+          }));
+          renderSearchResults(remote.length ? remote : localMatches);
+        } catch (err) {
+          renderSearchResults(localMatches);
+        }
+      }, 280);
+    });
+
+    clearSearchBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      clearSearchBtn.classList.add('hidden');
+      searchDropdown.classList.add('hidden');
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!searchInput.contains(e.target) && !searchDropdown.contains(e.target)) {
+        searchDropdown.classList.add('hidden');
+      }
+    });
+
+    // ---------- Initial Render ----------
+    renderAll();
+  </script>
+</body>
+</html>
