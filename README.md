@@ -2,13 +2,13 @@ Atmosphere — Weather Forecast Dashboard
 
 Atmosphere is a modern, glassmorphic weather forecast web application built with vanilla HTML5, JavaScript, Tailwind CSS, and Chart.js. It delivers real-time global weather updates via the Open-Meteo API alongside pre-grounded regional datasets for instant offline fallback.
 
-Key Features
+✨ Key Features
 
 Dynamic Weather-Adaptive Themes: Automatically transitions the background gradient based on live WMO weather codes and day/night cycles (Clear Day, Partly Cloudy, Rain, Storm, Clear Night, and Partly Cloudy Night).
 
 Live Forecasts & Offline Fallback: Integrates with the Open-Meteo Forecast API for live weather updates while maintaining grounded preset datasets (Chennai, Coimbatore, Madurai, Bengaluru, London, and Tokyo) for instant loading.
 
-Global City Search & Saved Locations: Features debounced autocomplete city search powered by the Open-Meteo Geocoding API, allowing users to pin and manage favorite cities in a persistent quick-access bar (localStorage).
+Global City Search & Saved Locations: Features debounced autocomplete city search powered by the Open-Meteo Geocoding API, allowing users to pin and manage favorite cities in a persistent quick-access bar via localStorage.
 
 24-Hour Outlook & Interactive Charts: Displays a horizontally scrollable 24-hour forecast strip paired with a Chart.js visualization that toggles between Temperature (smooth spline line chart) and Precipitation Probability (bar chart).
 
@@ -24,7 +24,7 @@ Air & Comfort: UV index progress meter, barometric pressure, visibility distance
 
 Unit Conversion: Instant switching between Metric (°C, km/h, hPa, km) and Imperial (°F, mph, inHg, mi) units, saved automatically across sessions.
 
-Tech Stack
+🛠️ Tech Stack
 
 Frontend: HTML5, Vanilla JavaScript (ES6+)
 
@@ -40,15 +40,19 @@ Open-Meteo Geocoding API
 
 Storage: Browser localStorage (atmosphere_unit, atmosphere_saved_ids)
 
-Project Structure
+📁 Project Structure
 
 ├── index_3.html      # Complete single-file application (HTML, CSS, and JS)
 └── README.md         # Project documentation
 
 
-Getting Started
+🚀 Getting Started
 
-Clone or Download the repository files to your local machine.
+Clone or Download the repository files to your local machine:
+
+git clone https://github.com/<your-username>/<your-repo-name>.git
+cd <your-repo-name>
+
 
 Open the Application:
 
@@ -64,6 +68,14 @@ Use the Search bar to look up any city worldwide and pin it to your saved bar.
 
 Toggle between °C and °F in the header or switch the 24-hour chart between Temperature and Precipitation.
 
-Optional Backend Integration (Supabase)
+🗄️ Optional Backend Integration (Supabase)
 
-If you wish to persist user profiles, saved city lists, and historical weather snapshots in a cloud database, you can pair this frontend with Supabase (profiles, cities, saved_cities, and weather_snapshots tables) using the Supabase JS client.
+If you wish to persist user profiles, saved city lists, and historical weather snapshots in a cloud database, you can pair this frontend with Supabase using the Supabase JS client across four relational tables:
+
+profiles — User preferences and default unit settings
+
+cities — Master directory of searched/pinned locations and coordinates
+
+saved_cities — Join table linking users to their pinned quick-access cities
+
+weather_snapshots — Historical weather logs and cached forecast payloads
