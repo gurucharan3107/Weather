@@ -1,125 +1,84 @@
-ATMOSPHERE — WEATHER FORECAST DASHBOARD
+# Atmosphere
 
-Atmosphere is a modern, glassmorphic weather forecast web application built with vanilla HTML5, JavaScript, Tailwind CSS, and Chart.js. It delivers real-time global weather updates via the Open-Meteo API alongside pre-grounded regional datasets for instant offline fallback.
+**A glassmorphic weather dashboard that adapts its look to the sky.**
+Built with vanilla JavaScript, Tailwind CSS and Chart.js. No build step, no API key, one file.
 
-1. ✨ KEY FEATURES
+![Status](https://img.shields.io/badge/build-none%20required-brightgreen)
+![License](https://img.shields.io/badge/license-MIT-blue)
+![API](https://img.shields.io/badge/data-Open--Meteo-orange)
 
-🎨 Dynamic Weather-Adaptive Themes
+<!-- Add a screenshot or GIF here: ![Atmosphere screenshot](docs/screenshot.png) -->
 
-Automatically transitions background gradients based on live WMO weather codes and day/night cycles.
+---
 
-Supports six distinct visual moods: Clear Day, Partly Cloudy, Rain, Storm, Clear Night, and Partly Cloudy Night.
+## Highlights
 
-🌐 Live Forecasts & Offline Fallback
+- **Weather-adaptive themes**: backgrounds shift with live WMO weather codes and the day/night cycle across six moods: Clear Day, Partly Cloudy, Rain, Storm, Clear Night and Partly Cloudy Night.
+- **Live data with offline fallback**: real-time forecasts from Open-Meteo, plus bundled presets (Chennai, Coimbatore, Madurai, Bengaluru, London, Tokyo) that load instantly and work offline.
+- **Global city search**: debounced autocomplete via the Open-Meteo Geocoding API. Pin favorites to a quick-access bar that persists between visits.
+- **24-hour outlook**: a scrollable hourly strip with icons and temperatures, plus an interactive chart that toggles between temperature (spline line) and precipitation probability (bars).
+- **7-day forecast**: daily rows with min/max range bars. Click a day for max UV index, wind speed, rain probability and a condition summary.
+- **Atmospheric widgets**:
+  - *Wind & Gusts*: speed, gust peaks and an animated compass needle.
+  - *Sun & Daylight*: a custom SVG arc showing sunrise, sunset and daylight progress.
+  - *Air & Comfort*: color-coded UV meter, pressure, visibility and dew point.
+- **One-click units**: switch between Metric (°C, km/h, hPa, km) and Imperial (°F, mph, inHg, mi). Your choice is remembered.
 
-Integrates directly with the Open-Meteo Forecast API for real-time global meteorological updates.
+## Quick Start
 
-Ships with grounded preset datasets (Chennai, Coimbatore, Madurai, Bengaluru, London, and Tokyo) for zero-latency loading and offline resilience.
-
-🔍 Global City Search & Saved Locations
-
-Features debounced autocomplete city search powered by the Open-Meteo Geocoding API.
-
-Allows users to pin, switch, and manage favorite locations in a persistent quick-access bar via localStorage.
-
-⏱️ 24-Hour Outlook & Interactive Charts
-
-Displays a horizontally scrollable 24-hour forecast strip with hourly icons and temperatures.
-
-Paired with an interactive Chart.js canvas that toggles smoothly between Temperature (spline line chart) and Precipitation Probability (bar chart).
-
-📅 7-Day Extended Forecast
-
-Presents interactive daily forecast rows complete with visual min/max temperature range bars.
-
-Clicking any day reveals a detailed summary card highlighting Max UV Index, Wind Speed, Rain Probability, and a Condition Overview.
-
-🧭 Atmospheric Bento Widgets
-
-Wind & Gusts: Displays live wind speed, gust peaks, and an animated directional compass needle.
-
-Sun & Daylight: Renders a custom SVG solar arc tracking sunrise, sunset, and real-time daylight progression.
-
-Air & Comfort: Tracks UV index with a color-coded progress meter, barometric pressure, visibility distance, and dew point.
-
-🌡️ Instant Unit Conversion
-
-Seamless one-click switching between Metric (°C, km/h, hPa, km) and Imperial (°F, mph, inHg, mi) units.
-
-Automatically remembers user unit preferences across browser sessions.
-
-2. 🛠️ TECH STACK
-
-Frontend Architecture:
-
-HTML5 — Semantic structure and custom SVG graphics
-
-Vanilla JavaScript (ES6+) — State management, API orchestration, and dynamic DOM rendering
-
-Styling & UI Design:
-
-Tailwind CSS (CDN v3.4.17) — Utility-first responsive layout grid
-
-Custom Glassmorphism CSS — Frosted backdrop blurs, translucent borders, and smooth theme transitions
-
-Data Visualization:
-
-Chart.js (CDN v4.4.1) — Responsive hourly temperature curves and precipitation probability bars
-
-External APIs (Zero API Key Required):
-
-Open-Meteo Weather Forecast API — Hourly & 7-day meteorological forecasts
-
-Open-Meteo Geocoding API — Global city search and coordinate lookup
-
-Client-Side Persistence:
-
-Browser localStorage — Persists atmosphere_unit and atmosphere_saved_ids
-
-3. 📁 PROJECT STRUCTURE
-
-├── index_3.html      # Complete single-file application (HTML, CSS, and JS)
-└── README.md         # Project documentation
-
-
-index_3.html: Self-contained production file bundling markup, glassmorphic styles, SVG widgets, Chart.js logic, and Open-Meteo API handlers.
-
-README.md: Structured GitHub documentation covering features, setup, and optional database integration.
-
-4. 🚀 GETTING STARTED
-
-Step 1 — Clone or Download the Repository
-
+```bash
 git clone https://github.com/<your-username>/<your-repo-name>.git
 cd <your-repo-name>
+```
 
+Then either:
 
-Step 2 — Launch the Application
+| Method | How |
+| --- | --- |
+| Open directly | Double-click `index_3.html` |
+| Local server | `npx serve .` or VS Code Live Server |
 
-Direct Open: Double-click index_3.html to launch it immediately in any modern browser.
+## Usage
 
-Local Server: Serve with VS Code Live Server or run npx serve . in your terminal.
+1. **Refresh** (top-right) pulls live data for the active city.
+2. **Search** for any city worldwide and pin it to your saved bar.
+3. **Toggle** °C/°F in the header, or switch the hourly chart between Temperature and Precipitation.
 
-Step 3 — Explore & Customize
+## Tech Stack
 
-Click Refresh in the top-right bar to pull live Open-Meteo data for the active city.
+| Layer | Technology |
+| --- | --- |
+| Markup | HTML5, inline SVG |
+| Logic | Vanilla JavaScript (ES6+) |
+| Styling | Tailwind CSS 3.4.17 (CDN) and custom glassmorphism CSS |
+| Charts | Chart.js 4.4.1 (CDN) |
+| Data | Open-Meteo Forecast API and Geocoding API (no key needed) |
+| Storage | `localStorage` |
 
-Use the Search bar to look up any city worldwide and pin it to your saved locations bar.
+**Stored keys:** `atmosphere_unit`, `atmosphere_saved_ids`
 
-Toggle between °C and °F in the header, or switch the 24-hour chart view between Temperature and Precipitation.
+## Project Structure
 
-5. 🗄️ OPTIONAL BACKEND INTEGRATION (SUPABASE)
+```
+├── index_3.html   # Entire app: markup, styles, SVG widgets, charts, API logic
+└── README.md
+```
 
-Cloud Persistence Upgrade:
+## Roadmap: Cloud Sync with Supabase (optional)
 
-Pair this frontend with Supabase using the Supabase JS client to sync user preferences and weather logs across devices.
+Sync preferences and saved cities across devices using the Supabase JS client. Suggested schema:
 
-Recommended Relational Schema:
+| Table | Purpose |
+| --- | --- |
+| `profiles` | User metadata and default unit (`metric` / `imperial`) |
+| `cities` | Directory of searched and pinned cities with coordinates |
+| `saved_cities` | Join table linking users to pinned cities |
+| `weather_snapshots` | Historical logs and cached forecast payloads |
 
-profiles: Stores user account metadata and default unit preferences (metric / imperial).
+## Data Attribution
 
-cities: Master directory of searched and pinned cities with latitude/longitude coordinates.
+Weather data by [Open-Meteo](https://open-meteo.com/), used under their free non-commercial terms. Check their licensing if you plan commercial use.
 
-saved_cities: Join table linking authenticated users to their pinned quick-access locations.
+## License
 
-weather_snapshots: Stores historical weather logs and cached API forecast payloads.
+MIT. Add a `LICENSE` file to the repository.
